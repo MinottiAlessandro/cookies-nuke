@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Semantic detection fixture</title>
+    <style>
+      body { margin: 0; font: 16px sans-serif; }
+      #custom-privacy-choice {
+        position: fixed;
+        right: 20px;
+        bottom: 20px;
+        left: 20px;
+        padding: 24px;
+        background: white;
+        border: 1px solid black;
+      }
+      button { width: 120px; height: 40px; }
+    </style>
+  </head>
+  <body data-result="untouched">
+    <output id="result">untouched</output>
+    <div id="custom-privacy-choice" role="dialog" aria-modal="true">
+      <p>We use cookies for analytics and advertising. Review your privacy choices.</p>
+      <button id="customize" type="button">Manage preferences</button>
+      <button id="reject" type="button">Reject all</button>
+      <button id="allow" type="button">Accept all cookies</button>
+    </div>
+
+    <script>
+      const semanticDetection = new URLSearchParams(location.search).get("semantic") === "1";
+      globalThis.chrome = {
+        runtime: { onMessage: { addListener() {} } },
+        storage: {
+          local: {
+            async get(defaults) {
+              return { ...defaults, action: "refuse", semanticDetection };
+            },
+          },
+          onChanged: { addListener() {} },
+        },
+      };
+
+      document.querySelector("#reject").addEventListener("click", () => {
+        document.body.dataset.result = "refuse";
+        document.querySelector("#result").textContent = "refuse";
+        document.querySelector("#custom-privacy-choice").hidden = true;
+      });
+    </script>
+    <script src="../../src/common/settings.js"></script>
+    <script src="../../src/content/dom.js"></script>
+    <script src="../../src/content/adapters.js"></script>
+    <script src="../../src/content/semantic.js"></script>
+    <script src="../../src/content/content.js"></script>
+  </body>
+</html>

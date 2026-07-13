@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Known CMP fixture</title>
+    <style>
+      body { margin: 0; font: 16px sans-serif; }
+      #onetrust-banner-sdk {
+        position: fixed;
+        right: 20px;
+        bottom: 20px;
+        left: 20px;
+        padding: 24px;
+        background: white;
+        border: 1px solid black;
+      }
+      button { width: 120px; height: 40px; }
+    </style>
+  </head>
+  <body data-result="untouched">
+    <output id="result">untouched</output>
+    <div id="onetrust-banner-sdk" role="dialog" aria-modal="true">
+      <p>We use cookies.</p>
+      <button id="onetrust-reject-all-handler" type="button">Reject all</button>
+      <button id="onetrust-accept-btn-handler" type="button">Accept all</button>
+    </div>
+
+    <script>
+      const requestedAction = new URLSearchParams(location.search).get("action") || "refuse";
+      const shouldSuppress = new URLSearchParams(location.search).get("suppress") === "1";
+      globalThis.chrome = {
+        runtime: {
+          onMessage: { addListener() {} },
+          async sendMessage(message) {
+            return message.type === "CHECK_DETECTION_SUPPRESSION"
+              ? { suppress: shouldSuppress }
+              : undefined;
+          },
+        },
+        storage: {
+          local: {
+            async get(defaults) {
+              return { ...defaults, action: requestedAction, semanticDetection: false };
+            },
+          },
+          onChanged: { addListener() {} },
+        },
+      };
+
+      for (const button of document.querySelectorAll("button")) {
+        button.addEventListener("click", () => {
+          document.body.dataset.result = button.id.includes("reject") ? "refuse" : "accept";
+          document.querySelector("#result").textContent = document.body.dataset.result;
+          document.querySelector("#onetrust-banner-sdk").hidden = true;
+        });
+      }
+    </script>
+    <script src="../../src/common/settings.js"></script>
+    <script src="../../src/content/dom.js"></script>
+    <script src="../../src/content/adapters.js"></script>
+    <script src="../../src/content/semantic.js"></script>
+    <script src="../../src/content/content.js"></script>
+  </body>
+</html>

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Cookies Nuke</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <img src="../icons/icon-48.png" width="32" height="32" alt="" />
+        <div>
+          <h1>Cookies Nuke</h1>
+          <p id="mode-status">Automatic action is off</p>
+        </div>
+      </header>
+
+      <section aria-labelledby="action-label">
+        <h2 id="action-label">Automatic action</h2>
+        <div class="action-group">
+          <button id="accept-button" class="mode-button accept" type="button" aria-pressed="false">
+            Accept
+          </button>
+          <button id="refuse-button" class="mode-button refuse" type="button" aria-pressed="false">
+            Refuse
+          </button>
+        </div>
+      </section>
+
+      <label class="toggle-row" for="semantic-toggle">
+        <span>
+          <strong>Semantic detection</strong>
+          <small>Handle unknown consent banners</small>
+        </span>
+        <span class="toggle-control">
+          <input id="semantic-toggle" type="checkbox" />
+          <span aria-hidden="true"></span>
+        </span>
+      </label>
+
+      <button id="clear-button" class="clear-button" type="button">Clear cookies</button>
+      <p id="result-status" class="result-status" role="status" aria-live="polite"></p>
+    </main>
+
+    <script src="../common/settings.js"></script>
+    <script src="popup.js"></script>
+  </body>
+</html>
