@@ -66,12 +66,24 @@
     }
   }
 
+  function closestAcrossRoots(element, selector) {
+    for (let node = element; node; node = node.getRootNode?.().host) {
+      const match = node.closest?.(selector);
+      if (match) {
+        return match;
+      }
+    }
+    return null;
+  }
+
   function queryAcrossRoots(context, selectors) {
     const selectorList = Array.isArray(selectors) ? selectors : [selectors];
     const matchesFound = [];
     const seen = new Set();
 
-    for (const searchRoot of collectOpenRoots(context)) {
+    // A scan can share one discovery pass across the observer and both detectors.
+    const roots = Array.isArray(context) ? context : collectOpenRoots(context);
+    for (const searchRoot of roots) {
       for (const selector of selectorList) {
         if (searchRoot.nodeType === 1 && matches(searchRoot, selector) && !seen.has(searchRoot)) {
           seen.add(searchRoot);
@@ -149,11 +161,11 @@
   }
 
   function isClickable(element) {
-    if (!isElementVisible(element) || element.disabled) {
+    if (!isElementVisible(element) || element.disabled || matches(element, ":disabled")) {
       return false;
     }
 
-    return element.getAttribute?.("aria-disabled") !== "true";
+    return !closestAcrossRoots(element, "[inert], [hidden], [aria-hidden='true'], [aria-disabled='true']");
   }
 
   function findFirstClickable(context, selectors) {
@@ -171,19 +183,36 @@
     ).some(isElementVisible);
   }
 
+  function controlText(element) {
+    // The value of a <button> is form data, not its visible label.
+    const text = element.tagName === "INPUT" ? element.value : element.innerText || element.textContent;
+    return text?.trim() || "";
+  }
+
   function accessibleName(element) {
     if (!element) {
       return "";
     }
 
+    const ids = element.getAttribute?.("aria-labelledby")?.trim();
+    if (ids) {
+      const tree = element.getRootNode?.();
+      const label = ids
+        .split(/\s+/)
+        .map((id) => tree?.getElementById?.(id)?.textContent)
+        .join(" ")
+        .trim();
+      if (label) {
+        return label;
+      }
+    }
+
     return (
-      element.getAttribute?.("aria-label") ||
-      element.getAttribute?.("title") ||
-      element.value ||
-      element.innerText ||
-      element.textContent ||
+      element.getAttribute?.("aria-label")?.trim() ||
+      controlText(element) ||
+      element.getAttribute?.("title")?.trim() ||
       ""
-    ).trim();
+    );
   }
 
   function safeClick(element) {
@@ -229,7 +258,9 @@
 
   return {
     accessibleName,
+    closestAcrossRoots,
     collectOpenRoots,
+    controlText,
     findFirstClickable,
     isClickable,
     isElementVisible,

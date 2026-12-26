@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Detect banners and buttons revealed after startup, including inside open shadow roots.
+- Add adapters for Google Funding Choices, Shopify, HubSpot, Osano Cookie Consent, and vanilla-cookieconsent. Expand Didomi and CookieYes support.
+- Recognize more multilingual consent choices and unnamed fixed banners with semantic detection enabled. Skip conflicting labels and sensitive forms.
+- Prefer direct choices before opening settings, retry replaced banners within the click limit, and preserve post-clear suppression on same-page navigation.
+
 ## 1.0.0 - 2026-07-13
 
 - Add Chromium and Firefox Manifest V3 builds.

@@ -6,24 +6,22 @@ Cookies Nuke is a dependency-free Manifest V3 browser extension for Chromium and
 
 - **Accept** selects automatic acceptance and immediately scans the active page. Clicking it again disables automatic handling.
 - **Refuse** selects automatic refusal and immediately scans the active page. Clicking it again disables automatic handling.
-- **Semantic detection** enables the conservative fallback for unknown banners. It is off by default.
+- **Semantic detection** enables the conservative fallback for unknown banners. It is off by default. If a banner stays open, enable this alongside Accept or Refuse to try the fallback on the active page.
 - **Clear cookies** removes cookies applicable to the active URL and reloads the tab. Automatic handling stays suspended for that reloaded document so a new consent choice is not made immediately. It does not clear local storage, IndexedDB, service workers, cache, or cookies belonging only to unrelated embedded sites.
 
 No automatic action is selected on first install. Settings are kept in browser-local extension storage.
 
 ## Detection procedure
 
-The content script starts at `document_start` in HTTP and HTTPS frames. It performs short scheduled scans for asynchronously loaded CMPs and observes relevant DOM additions for delayed banners and single-page applications.
+The content script starts at `document_start` in HTTP and HTTPS frames. It scans periodically for the first 12 seconds and watches the document and discovered open shadow roots for relevant changes. This covers banners that appear later, become visible, or enable their buttons after loading.
 
-1. Known CMP adapters search stable vendor roots and action selectors, including open shadow roots.
-2. Direct accept or refuse actions are preferred.
-3. A known adapter may open its preferences panel to find the vendor's explicit refuse-all action.
-4. When enabled, semantic detection scores visible dialog-like containers using consent terminology, structure, positioning, and explicit multilingual action labels.
-5. Semantic detection acts only on a direct action for the selected mode. It does not modify unknown purpose or vendor toggles.
-6. Login, newsletter, checkout, payment, age-gate, password, and card-input signals disqualify or heavily penalize a candidate.
-7. A clicked surface must disappear or become hidden. Click attempts are bounded to prevent loops.
+1. Known adapters search for vendor containers in one pass and look for the selected action inside them.
+2. With semantic detection enabled, the extension also looks for explicit multilingual choices and checks their enclosing dialog or banner for consent language. This can identify a fixed or sticky banner even when it lacks a recognizable class or ID.
+3. The semantic detector skips conflicting labels, sensitive forms, and unrelated prompts such as logins and checkouts. It treats choices like “Accept only necessary cookies” as refusal and leaves ambiguous controls such as “Close” alone.
+4. Direct actions take priority. For Refuse, a known adapter may open its preferences panel to look for an explicit refuse-all action. The extension leaves unknown purpose and vendor toggles unchanged.
+5. After clicking, the extension checks whether the banner disappeared. It can retry the same choice if the page replaced the banner or ignored the click. Attempts are bounded to prevent loops.
 
-The built-in adapters currently cover OneTrust, Cookiebot, Didomi, Usercentrics, Quantcast Choice, iubenda, Axeptio, Osano, CookieYes, Complianz, Klaro, tarteaucitron.js, Termly, Cookie Notice, GDPR Cookie Compliance, Borlabs Cookie, TrustArc, and Sourcepoint.
+The built-in adapters currently cover OneTrust, Cookiebot, Didomi, Usercentrics, Quantcast Choice, iubenda, Axeptio, Osano, CookieYes, Google Funding Choices, Shopify, HubSpot, Osano Cookie Consent, vanilla-cookieconsent, Complianz, Klaro, tarteaucitron.js, Termly, Cookie Notice, GDPR Cookie Compliance, Borlabs Cookie, TrustArc, and Sourcepoint.
 
 ## Build and test
 
@@ -35,7 +33,7 @@ npm run build
 npm run test:browser
 ```
 
-The browser smoke test uses `CHROMIUM_BIN` or `chromium` and exercises known, semantic, and post-clear-suppressed banners in a real DOM.
+The browser smoke test uses `CHROMIUM_BIN` or `chromium`. Local fixtures cover vendor selectors, multilingual actions, unrelated prompts, delayed and replaced banners, open shadow roots, click limits, and post-clear suppression.
 
 Generated extensions are written to:
 

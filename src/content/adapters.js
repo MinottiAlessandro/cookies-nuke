@@ -36,7 +36,11 @@
       name: "Didomi",
       roots: ["#didomi-host", "#didomi-popup", ".didomi-popup-container"],
       accept: ["#didomi-notice-agree-button", "[data-testid='notice-agree-button']"],
-      refuse: ["#didomi-notice-disagree-button", "[data-testid='notice-disagree-button']"],
+      refuse: [
+        "#didomi-notice-disagree-button",
+        "[data-testid='notice-disagree-button']",
+        ".didomi-continue-without-agreeing",
+      ],
       preferences: ["#didomi-notice-learn-more-button", "[data-testid='notice-learn-more-button']"],
     },
     {
@@ -83,9 +87,44 @@
       id: "cookieyes",
       name: "CookieYes",
       roots: [".cky-consent-container", ".cky-modal"],
-      accept: [".cky-btn-accept"],
-      refuse: [".cky-btn-reject"],
-      preferences: [".cky-btn-customize"],
+      accept: [".cky-btn-accept", "[data-cky-tag='accept-button']"],
+      refuse: [".cky-btn-reject", "[data-cky-tag='reject-button']"],
+      preferences: [".cky-btn-customize", "[data-cky-tag='settings-button']"],
+    },
+    {
+      id: "funding-choices",
+      name: "Google Funding Choices",
+      roots: [".fc-consent-root"],
+      accept: [".fc-cta-consent"],
+      refuse: [".fc-cta-do-not-consent"],
+    },
+    {
+      id: "shopify",
+      name: "Shopify",
+      roots: ["#shopify-pc__banner"],
+      accept: ["#shopify-pc__banner__btn-accept"],
+      refuse: ["#shopify-pc__banner__btn-decline"],
+    },
+    {
+      id: "hubspot",
+      name: "HubSpot",
+      roots: ["#hs-eu-cookie-confirmation"],
+      accept: ["#hs-eu-confirmation-button"],
+      refuse: ["#hs-eu-decline-button"],
+    },
+    {
+      id: "osano-cookieconsent",
+      name: "Osano Cookie Consent",
+      roots: [".cc-window"],
+      accept: [".cc-allow"],
+      refuse: [".cc-deny"],
+    },
+    {
+      id: "vanilla-cookieconsent",
+      name: "vanilla-cookieconsent",
+      roots: ["#cc-main"],
+      accept: [".cm__btn[data-role='all']", ".pm__btn[data-role='all']"],
+      refuse: [".cm__btn[data-role='necessary']", ".pm__btn[data-role='necessary']"],
     },
     {
       id: "complianz",
@@ -125,7 +164,7 @@
       roots: ["#cookie-notice", "#cookie-law-info-bar"],
       accept: ["#cn-accept-cookie", "[data-cli_action='accept']"],
       refuse: ["#cn-refuse-cookie", "[data-cli_action='reject']"],
-      preferences: ["#cn-more-info", ".cli_settings_button"],
+      preferences: [".cli_settings_button"],
     },
     {
       id: "moove",
@@ -169,6 +208,8 @@
     },
   ]);
 
+  const ROOT_SELECTOR = ADAPTERS.flatMap((adapter) => adapter.roots).join(", ");
+
   function validateAdapters(adapters = ADAPTERS) {
     const ids = new Set();
     const errors = [];
@@ -189,9 +230,17 @@
     return errors;
   }
 
-  function findAction(document, mode, openedAdapters = new Set()) {
+  function findAction(context, mode, openedAdapters = new Set()) {
+    // Search the page once. Keep adapter priority, but prefer any direct action
+    // over opening a settings panel.
+    const candidates = Dom.queryAcrossRoots(context, ROOT_SELECTOR);
+    if (!candidates.length) {
+      return null;
+    }
+
+    let fallback = null;
     for (const adapter of ADAPTERS) {
-      const consentRoots = Dom.queryAcrossRoots(document, adapter.roots);
+      const consentRoots = candidates.filter((element) => element.matches(adapter.roots.join(", ")));
 
       for (const consentRoot of consentRoots) {
         const actionSelectors = mode === "accept" ? adapter.accept : adapter.refuse;
@@ -209,14 +258,14 @@
         }
       }
 
-      if (mode !== "refuse" || openedAdapters.has(adapter.id) || !adapter.preferences) {
+      if (fallback || mode !== "refuse" || openedAdapters.has(adapter.id) || !adapter.preferences) {
         continue;
       }
 
       for (const consentRoot of consentRoots) {
         const preferences = Dom.findFirstClickable(consentRoot, adapter.preferences);
         if (preferences) {
-          return {
+          fallback = {
             adapterId: adapter.id,
             adapterName: adapter.name,
             element: preferences,
@@ -226,15 +275,17 @@
               adapter.preferences.find((selector) => preferences.matches?.(selector)) ||
               adapter.preferences[0],
           };
+          break;
         }
       }
     }
 
-    return null;
+    return fallback;
   }
 
   return {
     ADAPTERS,
+    ROOT_SELECTOR,
     findAction,
     validateAdapters,
   };

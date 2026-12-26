@@ -1,0 +1,91 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Dynamic banner detection</title>
+<body data-result="untouched">
+  <div id="mount"></div>
+  <script>
+    const scenario = new URLSearchParams(location.search).get("scenario");
+    const mount = document.querySelector("#mount");
+    const clicks = [];
+    globalThis.chrome = {
+      runtime: {
+        onMessage: { addListener() {} },
+        async sendMessage() { return { suppress: scenario === "suppressed" }; },
+      },
+      storage: {
+        local: {
+          async get() {
+            return { action: "refuse", semanticDetection: ["direct", "unnamed"].includes(scenario) };
+          },
+        },
+        onChanged: { addListener() {} },
+      },
+    };
+
+    document.addEventListener("click", (event) => {
+      const button = event.composedPath()[0];
+      clicks.push(button.dataset.action || "wrong");
+      document.body.dataset.result = clicks.join("-");
+      if (button.dataset.action === "settings") {
+        mount.innerHTML = `<div id="onetrust-pc-sdk">
+          <button class="ot-pc-refuse-all-handler" data-action="refuse">Reject all</button>
+        </div>`;
+      } else if (scenario === "replace" && clicks.length === 1) {
+        mount.innerHTML = banner;
+      } else if (scenario !== "ignored") {
+        mount.hidden = true;
+      }
+    });
+
+    // Reveal, insert or enable controls after all the startup scans have finished.
+    const late = (callback) => setTimeout(callback, 13000);
+    const banner = `<div id="onetrust-banner-sdk">
+      <button id="onetrust-accept-btn-handler">Accept all</button>
+      <button id="onetrust-reject-all-handler" data-action="refuse">Reject all</button>
+    </div>`;
+    if (scenario === "nested-shadow") {
+      mount.id = "usercentrics-root";
+      const wrapper = document.createElement("section");
+      mount.attachShadow({ mode: "open" }).append(wrapper);
+      const inner = wrapper.attachShadow({ mode: "open" });
+      inner.innerHTML = '<div><button data-testid="uc-deny-all-button" data-action="refuse" disabled>No</button></div>';
+      late(() => { inner.querySelector("button").disabled = false; });
+    } else if (scenario === "unnamed") {
+      mount.style.position = "fixed";
+      mount.innerHTML = `We use cookies.
+        <button>Accept all</button>
+        <button data-action="refuse" disabled>Reject all</button>`;
+      late(() => { mount.querySelector("[data-action]").disabled = false; });
+    } else if (scenario === "shadow") {
+      const shadow = mount.attachShadow({ mode: "open" });
+      shadow.innerHTML = '<div id="usercentrics-root"></div>';
+      late(() => {
+        shadow.firstElementChild.innerHTML =
+          '<button data-testid="uc-deny-all-button" data-action="refuse">No</button>';
+      });
+    } else if (scenario === "reveal") {
+      mount.innerHTML = banner;
+      mount.firstElementChild.style.display = "none";
+      late(() => { mount.firstElementChild.style.display = "block"; });
+    } else if (scenario === "enable") {
+      mount.innerHTML = banner;
+      const button = mount.querySelector("[data-action]");
+      button.disabled = true;
+      late(() => { button.disabled = false; });
+    } else if (scenario === "direct" || scenario === "preferences") {
+      mount.innerHTML = `<div id="onetrust-banner-sdk" role="dialog">
+        We use cookies.
+        <button id="onetrust-pc-btn-handler" data-action="settings">Cookie settings</button>
+        ${scenario === "direct" ? '<button data-action="refuse">Reject all</button>' : ""}
+      </div>`;
+    } else {
+      mount.innerHTML = banner;
+      if (scenario === "suppressed") late(() => { location.hash = "new"; });
+    }
+  </script>
+  <script src="../../src/common/settings.js"></script>
+  <script src="../../src/content/dom.js"></script>
+  <script src="../../src/content/adapters.js"></script>
+  <script src="../../src/content/semantic.js"></script>
+  <script src="../../src/content/content.js"></script>
+</body>

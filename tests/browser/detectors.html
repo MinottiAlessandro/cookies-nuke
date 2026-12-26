@@ -1,0 +1,147 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Consent detector cases</title>
+<style>
+  .strip { position: fixed; bottom: 0; }
+</style>
+<body data-result="pending">
+  <div id="fixture"></div>
+  <pre id="errors"></pre>
+  <script src="../../src/content/dom.js"></script>
+  <script src="../../src/content/adapters.js"></script>
+  <script src="../../src/content/semantic.js"></script>
+  <script>
+    const fixture = document.querySelector("#fixture");
+    const errors = document.querySelector("#errors");
+    const known = CookieNukeAdapters;
+    const semantic = CookieNukeSemantic;
+
+    // Each expected control is marked independently of the selector under test.
+    function check(detector, name, markup) {
+      fixture.innerHTML = markup;
+      for (const mode of ["accept", "refuse"]) {
+        const expected = fixture.querySelector("[data-" + mode + "]");
+        const actual = detector.findAction(document, mode)?.element || null;
+        if (actual !== expected) {
+          errors.textContent += name + " / " + mode + " got " + (actual?.outerHTML || "nothing") + "\n";
+        }
+      }
+    }
+
+    check(known, "CookieYes", `
+      <div class="cky-consent-container">
+        <button data-cky-tag="accept-button" data-accept>Yes</button>
+        <button data-cky-tag="reject-button" data-refuse>No</button>
+      </div>`);
+    check(known, "Didomi", `
+      <div id="didomi-host">
+        <button id="didomi-notice-agree-button" data-accept>Yes</button>
+        <a role="button" class="didomi-continue-without-agreeing" data-refuse>No</a>
+      </div>`);
+    check(known, "Funding Choices", `
+      <div class="fc-consent-root">
+        <button class="fc-cta-consent" data-accept>Yes</button>
+        <button class="fc-cta-do-not-consent" data-refuse>No</button>
+      </div>`);
+    check(known, "Shopify", `
+      <div id="shopify-pc__banner">
+        <button id="shopify-pc__banner__btn-accept" data-accept>Yes</button>
+        <button id="shopify-pc__banner__btn-decline" data-refuse>No</button>
+      </div>`);
+    check(known, "HubSpot", `
+      <div id="hs-eu-cookie-confirmation">
+        <a id="hs-eu-confirmation-button" data-accept>Yes</a>
+        <a id="hs-eu-decline-button" data-refuse>No</a>
+      </div>`);
+    check(known, "Osano Cookie Consent", `
+      <div class="cc-window">
+        <a class="cc-btn cc-dismiss">Dismiss</a>
+        <a class="cc-btn cc-allow" data-accept>Yes</a>
+        <a class="cc-btn cc-deny" data-refuse>No</a>
+      </div>`);
+    check(known, "vanilla-cookieconsent", `
+      <div id="cc-main">
+        <button class="cm__btn" data-role="all" data-accept>Yes</button>
+        <button class="cm__btn" data-role="necessary" data-refuse>No</button>
+      </div>`);
+    check(known, "unscoped controls", `
+      <button data-role="all" class="cm__btn cc-allow">Yes</button>
+      <button data-cky-tag="reject-button" class="cc-deny fc-cta-do-not-consent">No</button>`);
+    check(known, "unavailable controls", `
+      <div id="onetrust-banner-sdk">
+        <div inert><button id="onetrust-accept-btn-handler">Yes</button></div>
+        <fieldset disabled><button id="onetrust-reject-all-handler">No</button></fieldset>
+      </div>`);
+    check(known, "direct action before settings", `
+      <div id="onetrust-banner-sdk">
+        <button id="onetrust-pc-btn-handler">Options</button>
+      </div>
+      <div class="cky-consent-container">
+        <button class="cky-btn-reject" data-refuse>No</button>
+      </div>`);
+    check(known, "policy link", `
+      <div id="cookie-notice"><a id="cn-more-info" href="/policy">Read our policy</a></div>`);
+
+    check(semantic, "unnamed fixed banner", `
+      <div class="strip">
+        <p>Utilizziamo i cookie per personalizzare i contenuti.</p>
+        <div>
+          <button value="accept" data-refuse>Accetta solo i cookie necessari</button>
+          <button value="1" data-accept>Accetta tutti i cookie</button>
+        </div>
+      </div>`);
+    check(semantic, "accessible labels", `
+      <div role="alertdialog" aria-label="Cookie choices">
+        <span hidden id="action">Continue without accepting</span>
+        <button aria-labelledby="action" data-refuse>×</button>
+        <input type="button" value="Allow all cookies" data-accept />
+      </div>`);
+    check(semantic, "privacy dialog", `
+      <div role="dialog">
+        <p>Our partners store and/or access information on a device.</p>
+        <button data-refuse>Reject all</button>
+        <button data-accept>Accept all</button>
+      </div>`);
+    check(semantic, "ambiguous and unavailable options", `
+      <div class="cookie-consent">
+        This site uses cookies.
+        <button aria-hidden="true">Reject all</button>
+        <button aria-disabled="true">Accept all</button>
+        <button>Accept selected cookies</button>
+        <button>Close</button>
+      </div>`);
+    check(semantic, "contradictory labels", `
+      <div role="dialog">We use cookies.
+        <button aria-label="Accept all">Reject all</button>
+        <button aria-label="Reject all">Accept all cookies</button>
+      </div>`);
+    check(semantic, "unrelated tracking", `
+      <div role="dialog">Share your shipment tracking number?
+        <button>Decline</button><button>Accept</button>
+      </div>`);
+    check(semantic, "terms agreement", `
+      <div role="dialog" class="terms-of-service">
+        Review our terms of service and cookie policy.
+        <button>I agree</button>
+      </div>`);
+    check(semantic, "unrelated fixed prompt", `
+      <div class="strip">
+        Please review our privacy policy.
+        <button>Accept</button><button>Decline</button>
+      </div>`);
+    check(semantic, "nested checkout", `
+      <div role="dialog" class="checkout">
+        <input autocomplete="cc-number">
+        <div class="cookie-notice">We use cookies.<button>Accept</button></div>
+      </div>`);
+    check(semantic, "newsletter form", `
+      <form class="strip">
+        Read our cookie policy. <input type="email">
+        <button>I agree</button>
+      </form>`);
+    check(semantic, "inline article", `
+      <article>We use cookies. <button>Reject all</button><button>Accept all</button></article>`);
+
+    document.body.dataset.result = errors.textContent ? "failed" : "passed";
+  </script>
+</body>
